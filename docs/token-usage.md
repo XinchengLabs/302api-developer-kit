@@ -1,5 +1,7 @@
 # 本地 Token 统计工具
 
+调用前可用[在线 Token 计算器](https://302api.com/guides/token-counter/)在浏览器本地按 o200k_base 分词，并将数量带到成本计算器。调用后可按下文统计实际返回的用量。
+
 [用量字段说明](https://302api.com/docs#usage) · [模型价格](https://302api.com/models) · [工具源码](../tools/token_usage.py)
 
 用 Python 3.10+ 按模型汇总文本请求的最终 `usage`。整个统计过程在本机完成，无需 Key 或第三方库。适用于调用后的用量核对，不能从一段尚未发送的文字推算 Token。

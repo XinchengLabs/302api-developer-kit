@@ -1,5 +1,7 @@
 # API 连通性检测
 
+也可以[直接用浏览器检测](https://302api.com/guides/api-test/)。无需输入密钥，检查公开目录、网关和鉴权入口。若要确认自己的 Key 可用，请继续下面的命令行检查。
+
 [首次请求测试](https://302api.com/docs#quickstart) · [服务状态](https://302api.com/status/) · [错误码](https://302api.com/docs#errors)
 
 从仓库根目录运行 [doctor.py](../tools/doctor.py)，Python 3.10+ 即可。按顺序测试，遇到错误时可以停在当前步骤。

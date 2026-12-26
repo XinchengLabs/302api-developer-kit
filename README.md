@@ -17,9 +17,9 @@
 | 配置 Codex CLI | [单独试用 Responses 配置](clients/codex-cli/README.md) | [Codex CLI 接入教程](https://302api.com/guides/codex-cli/) |
 | 用 Python 调用 Gemini API | [发送问题、读取 Token](docs/gemini-api.md) | [Gemini 模型与价格](https://302api.com/models#vendor-google) |
 | 用 GPT Image 生成图片 | [把第一张图保存为 PNG](docs/gpt-image.md) | [图片生成接口](https://302api.com/docs#images) |
-| 估算 API 成本 | [按输入、缓存和输出计算费用](billing-calculator/README.md) | [模型价格表](https://302api.com/models) |
-| 检测 API 连通性 | [从网络到鉴权逐步定位](docs/api-test.md) | [首次请求测试](https://302api.com/docs#quickstart) |
-| 统计 Token | [按模型汇总本地用量](docs/token-usage.md) | [用量字段与计算规则](https://302api.com/docs#usage) |
+| 估算 API 成本 | [按输入、缓存和输出计算费用](billing-calculator/README.md) | [在线成本计算器](https://302api.com/guides/api-cost/) · [价格表](https://302api.com/models) |
+| 检测 API 连通性 | [从网络到鉴权逐步定位](docs/api-test.md) | [在线检测 API](https://302api.com/guides/api-test/) |
+| 统计 Token | [按模型汇总本地用量](docs/token-usage.md) | [在线 Token 计算器](https://302api.com/guides/token-counter/) |
 
 ## 首次接入
 
