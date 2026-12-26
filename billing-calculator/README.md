@@ -4,7 +4,31 @@
 
 **这里只实现公开价格公式。** 不包含余额、预扣、扣款、并发控制、流式异常估算、支付或风控实现，也不会访问网络或读取客户账户。CLI 只读取你指定的本地 JSON 文件。
 
-## 先运行一个例子
+## 用当前价格估算 API 成本
+
+先查[模型与价格](https://302api.com/models)，确认模型支持文本计价。下面用 Bash 下载一次[公开价格目录](https://302api.com/api/public/models)，按假设的 1,000 个输入 Token 和 200 个输出 Token 试算。无需 Key，不会发送提示词或调用模型。
+
+```bash
+(
+  set -e
+  prices=$(mktemp)
+  trap 'rm -f "$prices"' EXIT
+  curl -fsSL --max-time 20 https://302api.com/api/public/models -o "$prices"
+  python3 billing-calculator/calculator.py --prices "$prices" --request - <<JSON
+{
+  "model_id": "gpt-6-luna",
+  "request_started_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "usage_format": "openai-chat",
+  "input_modality": "text",
+  "usage": {"prompt_tokens": 1000, "completion_tokens": 200}
+}
+JSON
+)
+```
+
+结果中 `charges` 列出每个计费项，`amount_usd` 为这次假设用量的美元合计。更换模型或用量后可再次运行。本例假设没有缓存，使用时请按[实际用量字段](../docs/token-usage.md)填写。逐笔计算后再相加，长上下文倍率可能因请求而异。图片价格另见[生图计费示例](https://302api.com/guides/image-api-pricing/)。
+
+## 离线复现历史快照
 
 在仓库根目录执行：
 
@@ -23,7 +47,7 @@ python3 -B billing-calculator/calculator.py \
   --prices billing-calculator/public-prices-2026-11-22.json \
   --request billing-calculator/examples/gpt-long-context.json
 
-# DeepSeek 分时计费示例：DeepSeek 模型暂未在售、即将重新上线，示例沿用 2026-10-25 快照里的分时报价
+# DeepSeek 分时计费示例：示例沿用 2026-10-25 快照里的分时报价
 python3 -B billing-calculator/calculator.py \
   --prices billing-calculator/public-prices-2026-10-25.json \
   --request billing-calculator/examples/deepseek-off-peak.json \
@@ -136,7 +160,7 @@ python3 -B billing-calculator/calculator.py \
 
 | 快照 | 抓取时间（北京时间） | 说明 |
 |---|---|---|
-| `public-prices-2026-11-22.json` | 2026-11-22 | 当前在售的 20 个模型。相比上一份：新增 Claude Fable 5.2、GPT-6.2 Astra / Sol、GPT-6.1 Sol / Terra、GPT Image 2.6 Flare / Sunburst；Gemini 优惠期结束，2026-11-20 起恢复原价；GPT-6 Astra 增加 1 小时缓存写入价；DeepSeek 暂未在售 |
+| `public-prices-2026-11-22.json` | 2026-11-22 | 快照当日在售的 20 个模型。相比上一份：新增 Claude Fable 5.2、GPT-6.2 Astra / Sol、GPT-6.1 Sol / Terra、GPT Image 2.6 Flare / Sunburst；Gemini 优惠期结束，2026-11-20 起恢复原价；GPT-6 Astra 增加 1 小时缓存写入价；DeepSeek 暂未在售 |
 | `public-prices-2026-10-25.json` | 2026-10-25 | 保留用于核对这段时间的账单，以及 DeepSeek 分时计费示例 |
 
 核对账单时，请选用与调用时间对应的快照。需要更新时，可以手动保存 [公开价格目录](https://dashboard.302api.com/api/public/models)，保留抓取时间；不要把今天的目录当作旧账单的锁定价格。

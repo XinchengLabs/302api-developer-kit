@@ -1,0 +1,3 @@
+{"model":"demo-chat","object":"chat.completion","usage":{"prompt_tokens":100,"prompt_tokens_details":{"cached_tokens":60},"completion_tokens":30,"completion_tokens_details":{"reasoning_tokens":10},"total_tokens":130}}
+{"model":"demo-chat","object":"response","usage":{"input_tokens":50,"input_tokens_details":{"cached_tokens":20},"output_tokens":10,"total_tokens":60}}
+{"model":"demo-claude","type":"message","usage":{"input_tokens":20,"cache_read_input_tokens":40,"cache_creation_input_tokens":10,"cache_creation":{"ephemeral_5m_input_tokens":6,"ephemeral_1h_input_tokens":4},"output_tokens":5}}

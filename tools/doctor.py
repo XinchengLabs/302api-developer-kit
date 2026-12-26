@@ -7,6 +7,7 @@
 加 --chat MODEL_ID 时会额外发一次很短的对话请求，**会产生少量费用**。
 
 用法：
+  python3 tools/doctor.py --network-only  # 仅 DNS、TCP 和 TLS，无需 Key
   python3 tools/doctor.py
   python3 tools/doctor.py --chat gpt-6-luna
   python3 tools/doctor.py --json            # 机器可读输出，便于在 CI 或工单里附上
@@ -95,17 +96,25 @@ def check_key(r: Report) -> str | None:
         return None
     if not key.startswith("sk-302api-"):
         r.add("API Key", False, "格式不像本站 Key（本站 Key 以 sk-302api- 开头）", "确认没有粘贴成其他平台的 Key")
-        return key
+        return None
     if len(key) != 53:
         r.add("API Key", False, f"长度 {len(key)}，本站 Key 为 53 位", "可能复制不完整或多了空格")
-        return key
+        return None
     r.add("API Key", True, "已设置，格式正确（不显示内容）")
     return key
 
 
 def check_base(r: Report) -> str:
     base = os.environ.get("API_302API_BASE_URL", DEFAULT_BASE).strip().rstrip("/")
-    path = urllib.parse.urlsplit(base).path
+    try:
+        url = urllib.parse.urlsplit(base)
+        if (url.scheme != "https" or not url.hostname or url.port not in (None, 443)
+                or url.username is not None or url.query or url.fragment):
+            raise ValueError
+    except ValueError:
+        r.add("Base URL", False, "请输入 HTTPS 地址（443 端口），请移除凭据、查询参数和片段", f"改为 {DEFAULT_BASE}")
+        return ""
+    path = url.path
     problems = []
     if path.endswith("/v1/v1"):
         problems.append("地址里重复了 /v1")
@@ -115,8 +124,8 @@ def check_base(r: Report) -> str:
         problems.append("Base URL 只填到 /v1，不要包含具体接口路径")
     if problems:
         r.add("Base URL", False, f"{base}（{'；'.join(problems)}）", f"改为 {DEFAULT_BASE}")
-    else:
-        r.add("Base URL", True, base)
+        return ""
+    r.add("Base URL", True, base)
     return base
 
 
@@ -157,12 +166,14 @@ def check_models(r: Report, base: str, key: str, catalog: dict) -> list[str]:
     status, headers, raw, took = request(f"{base}/models", key=key)
     if status != 200:
         hint = {401: "Key 无效、已停用或复制不完整：到控制台确认 Key 状态",
-                402: "余额不足：先在控制台充值（注册赠送的额度用完后需要充值）",
+                402: "余额不足，请在控制台核对余额并充值",
                 403: "该 Key 没有可用模型或被限制：检查 Key 的模型范围"}.get(status, "附上请求编号和时间联系支持")
         r.add("鉴权与模型列表", False, f"HTTP {status} {error_message(raw)}", hint)
         return []
     ids = [m["id"] for m in json.loads(raw).get("data", [])]
     r.add("鉴权与模型列表", True, f"Key 可用，可调用 {len(ids)} 个模型（{round(took * 1000)} ms）")
+    if not ids:
+        r.add("模型权限", False, "模型列表为空，请检查 Key 的可用模型范围")
     r.data["models"] = []
     groups: dict[str, list[str]] = {}
     for mid in ids:
@@ -195,6 +206,9 @@ def check_chat(r: Report, base: str, key: str, model: str) -> None:
     data = json.loads(raw)
     usage = data.get("usage") or {}
     text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    if not text.strip() or data.get("error"):
+        r.add("对话测试", False, f"未获得有效回复（请求编号 {rid or '无'}）", "请先核对结束原因、输出预算和调用记录")
+        return
     r.data["chat"] = {"model": data.get("model", model), "latency_ms": round(took * 1000), "usage": usage, "request_id": rid}
     r.add("对话测试", True, f"{model} 回复 {text.strip()[:20]!r}，耗时 {round(took * 1000)} ms，"
                             f"输入 {usage.get('prompt_tokens')} / 输出 {usage.get('completion_tokens')} Token，请求编号 {rid}")
@@ -204,7 +218,7 @@ def check_chat(r: Report, base: str, key: str, model: str) -> None:
 
 def snippets(base: str, models: list[str]) -> None:
     chat = next((m for m in ("gpt-6-luna", "claude-haiku-5-5", "gemini-3.8-flash") if m in models), models[0] if models else "MODEL_ID")
-    claude = next((m for m in ("claude-sonnet-5-5", "claude-haiku-5-5") if m in models), "claude-sonnet-5-5")
+    claude = next((m for m in ("claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5") if m in models), "ANTHROPIC_MODEL_ID_HERE")
     root = base[: -len("/v1")] if base.endswith("/v1") else base
     print(f"""
 可直接复制的配置
@@ -212,11 +226,14 @@ def snippets(base: str, models: list[str]) -> None:
   export API_302API_BASE_URL='{base}'
   export MODEL_ID='{chat}'
 
-  # Anthropic SDK / Claude Code（原生接口，地址不带 /v1）
+  # Anthropic SDK（Claude Code 的模型映射见 clients/claude-code/README.md）
   export ANTHROPIC_BASE_URL='{root}'
   export ANTHROPIC_MODEL_ID='{claude}'
 
-  # Codex CLI（~/.codex/config.toml，Key 放在环境变量 API302_KEY）
+  # Codex CLI（先在终端执行 export API302_KEY="$API_302API_KEY"）
+  # 将以下配置合并进 config.toml，model 请选用支持 Responses 的模型
+  model_provider = "302api"
+
   [model_providers.302api]
   name = "302API"
   base_url = "{base}"
@@ -227,24 +244,35 @@ def snippets(base: str, models: list[str]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="302API 接入自检")
-    parser.add_argument("--chat", metavar="MODEL_ID", help="额外发一次很短的对话请求（会产生少量费用）")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--network-only", action="store_true", help="仅测试 DNS、TCP 和 TLS，不读取 Key 或发起推理")
+    modes.add_argument("--chat", metavar="MODEL_ID", help="额外发一次很短的对话请求（会产生少量费用）")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     args = parser.parse_args()
     r = Report(args.json)
     if not args.json:
         print("302API 接入自检\n")
-    key = check_key(r)
+    key = None if args.network_only else check_key(r)
     base = check_base(r)
-    online = check_network(r, base)
+    online = bool(base) and check_network(r, base)
     models: list[str] = []
     if key and online:
-        models = check_models(r, base, key, load_catalog())
-        if args.chat and models:
-            check_chat(r, base, key, args.chat)
+        try:
+            models = check_models(r, base, key, load_catalog())
+            if args.chat and models:
+                if args.chat in models:
+                    check_chat(r, base, key, args.chat)
+                else:
+                    r.add("对话测试", False, "模型不在此 Key 的可用列表内，未发起对话")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+            r.add("API 请求", False, f"网络异常或响应格式异常（{type(err).__name__}）", "请检查服务状态和调用记录")
     failed = [c for c in r.checks if c["ok"] is False]
     if args.json:
         print(json.dumps({"ok": not failed, "checks": r.checks, **r.data}, ensure_ascii=False, indent=2))
     else:
+        if args.network_only and not failed:
+            print("\n网络连接正常。尚未检查鉴权或模型推理。")
+            return 0
         if not failed and models:
             snippets(base, models)
         print("\n结论：" + ("全部通过，可以开始调用。" if not failed else f"{len(failed)} 项需要处理，见上方 → 提示。"))

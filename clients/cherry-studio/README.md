@@ -1,5 +1,7 @@
 # Cherry Studio
 
+[Cherry Studio 图文接入教程](https://302api.com/guides/cherry-studio/) · [获取 API Key](https://dashboard.302api.com/login)
+
 在设置中的模型服务 / 提供商配置一个 OpenAI 兼容服务：
 
 | 字段 | 值 |

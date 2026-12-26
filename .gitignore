@@ -10,3 +10,6 @@ __pycache__/
 .venv/
 node_modules/
 .DS_Store
+
+# Local output from the image example
+/302api-*.png

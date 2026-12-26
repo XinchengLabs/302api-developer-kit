@@ -34,11 +34,13 @@ export MODEL_ID='MODEL_ID_HERE'
 
 ## 4. 一键自检
 
+暂无 Key 时可先运行 `python3 tools/doctor.py --network-only`。完整步骤见 [API 连通性检测](api-test.md)。
+
 ```bash
 python3 tools/doctor.py
 ```
 
-只用 Python 标准库，不产生费用。它会依次检查 Key 格式、Base URL 写法（是否漏了或重复了 `/v1`）、网络与 HTTPS 证书、鉴权，并列出当前 Key 可用的全部模型和单价，最后输出可直接复制的 SDK 与客户端配置。每一项不通过时都会给出处理办法。
+只用 Python 标准库，不产生费用。它会依次检查 Key 格式、Base URL 写法（是否漏了或重复了 `/v1`）、网络与 HTTPS 证书、鉴权，并列出当前 Key 可用的模型及能匹配到的文本单价，最后输出可直接复制的 SDK 与客户端配置。每一项不通过时都会给出处理办法。
 
 想确认真实对话链路，可以加 `--chat 模型ID` 发一次很短的请求（会产生极少费用），输出里带有请求编号，可以到控制台调用记录核对。需要附在工单里时用 `--json` 输出。
 

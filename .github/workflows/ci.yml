@@ -22,6 +22,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: 验算器单元测试
         run: python -B billing-calculator/test_calculator.py -v
+      - name: 接入自检与 Token 统计离线测试
+        run: |
+          python -B tools/test_tools.py -v
+          python -B tools/token_usage.py --jsonl tools/sample-usage.jsonl --json
+          python -B tools/token_usage.py billing-calculator/examples/anthropic-cache.json
+          python -B tools/token_usage.py billing-calculator/examples/gpt-long-context.json
       - name: Python 语法
         run: python -m py_compile $(git ls-files '*.py')
       - name: 验算器示例

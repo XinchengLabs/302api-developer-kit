@@ -1,0 +1,9 @@
+model = "gpt-6-luna"
+model_provider = "302api"
+
+[model_providers.302api]
+name = "302API"
+base_url = "https://api.302api.com/v1"
+env_key = "API302_KEY"
+wire_api = "responses"
+supports_websockets = false

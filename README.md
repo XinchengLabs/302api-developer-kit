@@ -5,57 +5,62 @@
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933)
 
-**一个 Key 调用 Claude、GPT、Gemini 官方模型的开源接入工具包。** 一条命令自检接入，十余个可直接运行的示例，主流 AI 编程工具的现成配置，以及能逐笔核对账单的本地验算器。
+**用一个 API Key 接入 Claude、GPT 和 Gemini。** 这里有可运行的 Python、Node.js 和 cURL 示例，Claude Code 与 Codex CLI 配置，以及接入前后的自检和用量工具。
 
-[官网](https://302api.com) · [模型与价格](https://302api.com/models) · [接入文档](https://302api.com/docs) · [教程](https://302api.com/guides/) · [服务状态](https://302api.com/status/) · [获取 API Key](https://dashboard.302api.com/login)
+[302API 官网](https://302api.com) · [注册与获取 API Key](https://dashboard.302api.com/login) · [接口文档](https://302api.com/docs) · [服务状态](https://302api.com/status/)
 
-## 为什么选 302API
+## 按任务开始
 
-| | |
-|---|---|
-| **正规线路，不用号池** | 调用走官方 API 线路，不共享账号、不走逆向网页接口；模型名就是实际调用的模型 |
-| **两种原生协议** | OpenAI 兼容（`/v1/chat/completions`、`/v1/responses`）与 Anthropic 原生（`/v1/messages`）同时支持，现有 SDK 改地址和 Key 即可 |
-| **账单可以自己算** | 每次调用都有请求编号和完整用量；用本仓库的 [验算器](billing-calculator/) 按公开价格算出的金额，与控制台扣费逐笔一致 |
-| **长对话自动省钱** | 用 OpenAI 格式调用 Claude 时，网关自动加提示缓存标记，重复上下文按缓存价计费（[实测数据](#兼容接口自动缓存)） |
+| 我想做什么 | 仓库里的操作步骤 | 302API 官网 |
+|---|---|---|
+| 配置 Claude Code | [设置原生接口与后台模型](clients/claude-code/README.md) | [Claude Code 接入教程](https://302api.com/guides/claude-code/) |
+| 配置 Codex CLI | [单独试用 Responses 配置](clients/codex-cli/README.md) | [Codex CLI 接入教程](https://302api.com/guides/codex-cli/) |
+| 用 Python 调用 Gemini API | [发送问题、读取 Token](docs/gemini-api.md) | [Gemini 模型与价格](https://302api.com/models#vendor-google) |
+| 用 GPT Image 生成图片 | [把第一张图保存为 PNG](docs/gpt-image.md) | [图片生成接口](https://302api.com/docs#images) |
+| 估算 API 成本 | [按输入、缓存和输出计算费用](billing-calculator/README.md) | [模型价格表](https://302api.com/models) |
+| 检测 API 连通性 | [从网络到鉴权逐步定位](docs/api-test.md) | [首次请求测试](https://302api.com/docs#quickstart) |
+| 统计 Token | [按模型汇总本地用量](docs/token-usage.md) | [用量字段与计算规则](https://302api.com/docs#usage) |
 
-价格以 [模型页](https://302api.com/models) 为准；本仓库的示例不写死价格和折扣。
+## 首次接入
 
-## 30 秒上手
-
-**1. 创建 Key**：在 [控制台](https://dashboard.302api.com/login) 注册并创建 API Key（新用户赠送体验额度）。
-
-**2. 一键自检**（只用 Python 标准库，不用装依赖，不产生费用）：
+以下命令在 Bash 中执行，需 Git 和 Python 3.10 以上版本。已有仓库时直接进入根目录。
 
 ```bash
-read -r -s -p '302API Key: ' API_302API_KEY; printf '\n'; export API_302API_KEY
+git clone https://github.com/XinchengLabs/302api-developer-kit.git
+cd 302api-developer-kit
+python3 tools/doctor.py --network-only
+```
+
+**免费检查鉴权。** 在[控制台](https://dashboard.302api.com/login)创建 API Key，在终端按提示粘贴。输入时不回显。默认检查只查询模型列表和公开价格。
+
+```bash
+read -r -s -p '302API Key: ' API_302API_KEY; printf '\n'
+export API_302API_KEY
+export API_302API_BASE_URL=https://api.302api.com/v1
 python3 tools/doctor.py
 ```
 
-它会检查 Key 格式、地址、网络和鉴权，列出这个 Key 能用的全部模型和单价，最后给出 OpenAI SDK、Anthropic SDK、Codex CLI 可直接复制的配置。加 `--chat gpt-6-luna` 会再发一次很短的真实对话（花费不到一分钱）。
+**发送首条消息。** 先确认余额充足，再从列表选择支持 [Chat Completions](https://302api.com/docs#model-routes) 的模型。下面这条命令会产生一次调用费用。收到回复后，可用请求编号在控制台核对用量和扣费。
 
-**3. 发第一个请求**：
-
-```python
-from openai import OpenAI
-
-client = OpenAI(api_key="你的 Key", base_url="https://api.302api.com/v1")
-reply = client.chat.completions.create(
-    model="claude-sonnet-5-5",  # 或 gpt-6-sol、gemini-3.8-flash……同一个 Key 通用
-    messages=[{"role": "user", "content": "你好"}],
-)
-print(reply.choices[0].message.content)
+```bash
+python3 tools/doctor.py --chat gpt-6-luna
 ```
+
+暂时没有 Key，也能用[示例数据统计 Token](docs/token-usage.md) 或[离线试算费用](billing-calculator/README.md)。其他 Shell 的密钥配置见[快速开始](docs/quick-start.md)。
 
 ## 示例一览
 
+在同一个终端安装 Python 依赖。下表中的推理示例会产生费用。
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-export MODEL_ID=gpt-6-luna    # 用 tools/doctor.py 列出的任意对话模型
+export MODEL_ID=gpt-6-luna    # 换成可用且支持相应协议的对话模型
 ```
 
 | 场景 | 运行 | 说明 |
 |---|---|---|
 | 基础对话 | `python examples/python/chat.py` | 最小的 Chat Completions 调用 |
+| Gemini 对话 | `python examples/python/gemini_chat.py` | [Chat 接入与用量统计](docs/gemini-api.md) |
 | 流式输出 | `python examples/python/stream.py` | 逐字输出，并读取最后的用量 |
 | 工具调用 | `python examples/python/tool_calling.py` | 模型请求调用函数 → 本地执行 → 把结果交回模型，完整往返 |
 | 看图 | `python examples/python/vision.py` | 现场生成一张图片发给模型，不依赖外部图片地址 |
@@ -66,9 +71,9 @@ export MODEL_ID=gpt-6-luna    # 用 tools/doctor.py 列出的任意对话模型
 | Node.js | `node examples/node/chat.mjs`、`responses.mjs` | 先 `npm install`；Node.js 20+ |
 | cURL | `bash examples/curl/models.sh`、`chat.sh` | 不装任何 SDK |
 
-运行推理示例会产生少量调用费用。示例关闭了 SDK 的自动重试，避免结果不明时重复扣费；生产项目请自行设计超时、重试和对账。
+示例关闭了 SDK 的自动重试，避免结果不明时重复扣费；生产项目请自行设计超时、重试和对账。
 
-文生图示例使用上面设置的 `API_302API_KEY`，默认用 `gpt-image-2.6-flare` 生成一张 1024×1024 的低质量档 PNG，按所用模型计费。可用环境变量 `IMAGE_MODEL_ID` 切换到你的 Key 有权调用的其他 GPT 图片模型。[生图接口文档](https://302api.com/docs/#images)
+文生图示例使用上面设置的 `API_302API_KEY`，默认用 `gpt-image-2.6-flare` 生成一张 1024×1024 的低质量档 PNG，按所用模型计费。可用环境变量 `IMAGE_MODEL_ID` 切换到你的 Key 有权调用的其他 GPT 图片模型。[生图接口文档](https://302api.com/docs#images)
 
 ## 客户端配置
 
@@ -98,7 +103,7 @@ export MODEL_ID=gpt-6-luna    # 用 tools/doctor.py 列出的任意对话模型
 
 ## 兼容接口自动缓存
 
-多数 OpenAI 格式的客户端（Cline、Cherry Studio、自研应用）不会发送 `cache_control`，长对话每轮都按原价重发全部上下文。本站网关会为 Claude 的多轮长对话自动加缓存标记，客户端什么都不用改。`prompt_cache.py` 的实测（Claude Sonnet 5.5，每轮约 3 万 Token 上下文）：
+通过 OpenAI 兼容接口调用 Claude 时，网关可为符合条件的多轮对话添加缓存标记。`prompt_cache.py` 的实测（Claude Sonnet 5.5，每轮约 3 万 Token 上下文）：
 
 | 轮次 | 缓存 | 本轮输入费用 | 不缓存需 |
 |---|---|---|---|
@@ -107,7 +112,7 @@ export MODEL_ID=gpt-6-luna    # 用 tools/doctor.py 列出的任意对话模型
 | 第 3 轮 | 命中 31,562 Token | $0.0031 | $0.0600 |
 | 第 4 轮 | 命中 31,588 Token | $0.0031 | $0.0601 |
 
-4 轮合计 $0.141，不缓存需 $0.240，**节省 41%**；之后每一轮都只要原价的约 5%，对话越长省得越多。规则与核对方法见 [技术概览](docs/technical-overview.md#兼容接口调用-claude-的提示缓存2026-11-22-起)。
+本例 4 轮输入合计 $0.141，不缓存需 $0.240，**输入费用节省约 41%**。实际费用取决于重复前缀、缓存有效期、命中情况和当时单价。规则与核对方法见 [技术概览](docs/technical-overview.md#兼容接口调用-claude-的提示缓存2026-11-22-起)。
 
 ## 前端组件
 
@@ -122,7 +127,8 @@ python3 -m http.server 8080 --bind 127.0.0.1   # 打开 http://127.0.0.1:8080/de
 ## 仓库结构
 
 ```text
-tools/doctor.py          一键接入自检（标准库，零依赖）
+tools/doctor.py          网络、鉴权与对话自检
+tools/token_usage.py     按模型汇总本地文本响应的 Token
 examples/python|node|curl  可运行示例
 clients/                 Claude Code、Codex CLI、Cline、Cherry Studio、DSH 配置
 billing-calculator/      离线账单验算器、有日期的公开价格快照、单元测试
@@ -139,8 +145,8 @@ docs/                    快速开始、技术概览、问题排查
 ## 公开范围与边界
 
 - 本仓库公开的是接入资料、示例、客户端配置、前端组件和客户端侧的价格公式；**不包含**生产后端、账户与支付系统、服务端计费结算实现、生产配置或任何用户数据。
-- 价格快照有日期，不会自动更新；核对历史账单请使用与调用时间对应的快照。验算结果证明“给定这些输入，公式算得这个金额”，不单独证明某次请求锁定的历史价格。
-- CI 会对每次提交运行单元测试、语法和 JSON 检查；真实调用示例由维护者用测试 Key 实测（见 [RELEASE_CHECKS.json](RELEASE_CHECKS.json)），但不能保证覆盖所有客户端版本和运行环境。
+- 仓库内的历史价格快照标有日期，不会自动更新；核对历史账单请使用与调用时间对应的快照。验算结果证明“给定这些输入，公式算得这个金额”，不单独证明某次请求锁定的历史价格。
+- CI 会对每次提交运行单元测试、语法和 JSON 检查；已完成的历史实测范围见 [RELEASE_CHECKS.json](RELEASE_CHECKS.json)。CI 不发起付费调用。
 
 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告；欢迎按 [CONTRIBUTING.md](CONTRIBUTING.md) 提交改进。
 
@@ -158,4 +164,4 @@ API 调用费用、第三方 SDK 和客户端的许可另行适用。更多说�
 
 ### English
 
-302API Developer Kit is an open-source (Apache-2.0) toolkit for calling Claude, GPT and Gemini through one API key at [302api.com](https://302api.com). It includes a zero-dependency setup checker (`tools/doctor.py`), runnable Python / Node.js / cURL examples (chat, streaming, tool calling, vision, prompt caching), ready-made configs for Claude Code, Codex CLI, Cline and Cherry Studio, and an offline billing calculator whose results match the console charge for each request. Base URL: `https://api.302api.com/v1` (OpenAI-compatible) or `https://api.302api.com` (Anthropic native).
+302API Developer Kit is an open-source (Apache-2.0) toolkit for calling Claude, GPT and Gemini through one API key at [302api.com](https://302api.com). It includes a zero-dependency setup checker (`tools/doctor.py`), runnable Python / Node.js / cURL examples (chat, streaming, tool calling, vision, prompt caching), ready-made configs for Claude Code, Codex CLI, Cline and Cherry Studio, a [local token counter](docs/token-usage.md), and an [offline cost calculator](billing-calculator/README.md) for text requests. Base URL: `https://api.302api.com/v1` (OpenAI-compatible) or `https://api.302api.com` (Anthropic native).
